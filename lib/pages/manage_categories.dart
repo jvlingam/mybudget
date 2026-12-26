@@ -25,7 +25,7 @@ class _ManageCategoriesPageState extends State<ManageCategoriesPage> {
   }
 
   Future<void> _deleteCategory(String category) async {
-    final expenses = LocalStorageService.getExpenses();
+    final expenses = LocalStorageService.getExpenses(allCurrencies:true);
     final isUsed = expenses.any((e) => e.category == category);
 
     if (isUsed) {

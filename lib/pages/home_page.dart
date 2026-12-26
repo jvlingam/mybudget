@@ -1,3 +1,4 @@
+import '../services/money.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -33,7 +34,14 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    widget.currencyNotifier.addListener(_loadExpenses);
     _loadExpenses();
+  }
+
+  @override
+  void dispose() {
+    widget.currencyNotifier.removeListener(_loadExpenses);
+    super.dispose();
   }
 
   void _loadExpenses() {
@@ -43,8 +51,8 @@ class _HomePageState extends State<HomePage> {
     expenses.sort((a, b) => b.date.compareTo(a.date));
 
     final now = DateTime.now();
-    final currentMonthExpenses = expenses.where((e) =>
-        e.date.year == now.year && e.date.month == now.month);
+    final currentMonthExpenses = expenses
+        .where((e) => e.date.year == now.year && e.date.month == now.month);
 
     double monthlyIncome = currentMonthExpenses
         .where((e) => e.type == ExpenseType.income)
@@ -64,11 +72,10 @@ class _HomePageState extends State<HomePage> {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ExpenseFormPage(
-              existingExpense: existingExpense,
-              currencyNotifier: widget.currencyNotifier,
-            ),
+        builder: (_) => ExpenseFormPage(
+          existingExpense: existingExpense,
+          currencyNotifier: widget.currencyNotifier,
+        ),
       ),
     );
 
@@ -106,13 +113,12 @@ class _HomePageState extends State<HomePage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ExpenseDetailsPage(
-              expense: expense,
-              onDelete: () => _deleteExpense(expense),
-              onUpdate: (updatedExpense) => _loadExpenses(),
-              onEdit: () => _addOrEditExpense(existingExpense: expense),
-            ),
+        builder: (_) => ExpenseDetailsPage(
+          expense: expense,
+          onDelete: () => _deleteExpense(expense),
+          onUpdate: (updatedExpense) => _loadExpenses(),
+          onEdit: () => _addOrEditExpense(existingExpense: expense),
+        ),
       ),
     );
   }
@@ -122,7 +128,9 @@ class _HomePageState extends State<HomePage> {
     Future.delayed(const Duration(milliseconds: 250), () {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => AnalyticsPage(currencyNotifier: widget.currencyNotifier)),
+        MaterialPageRoute(
+            builder: (_) =>
+                AnalyticsPage(currencyNotifier: widget.currencyNotifier)),
       );
     });
   }
@@ -178,7 +186,7 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MyBudget Tracker'),
+        title: Text('MyBudget · $currency'),
         centerTitle: true,
         elevation: 1,
         actions: [
@@ -187,7 +195,7 @@ class _HomePageState extends State<HomePage> {
             tooltip: 'Export Data',
             onPressed: () {
               Navigator.push(
-                context,  // use `context` here, NOT widget.scaffoldKey.currentContext
+                context, // use `context` here, NOT widget.scaffoldKey.currentContext
                 MaterialPageRoute(builder: (_) => const ExportPage()),
               );
             },
@@ -269,16 +277,16 @@ class _HomePageState extends State<HomePage> {
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Current Balance',
+                      'Monthly net',
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      '$currency ${_monthlyBalance.toStringAsFixed(2)}',
+                      Money.format(_monthlyBalance),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -318,11 +326,10 @@ class _HomePageState extends State<HomePage> {
                             ),
                             title: Text('${e.title} (${e.category})'),
                             subtitle: Text(
-                              '$currency ${e.amount.toStringAsFixed(2)} • ${DateFormat.yMMMd().format(e.date)}',
+                              '${Money.format(e.amount)} • ${DateFormat.yMMMd().format(e.date)}',
                             ),
                             trailing: IconButton(
-                              icon:
-                                  const Icon(Icons.delete, color: Colors.red),
+                              icon: const Icon(Icons.delete, color: Colors.red),
                               onPressed: () => _deleteExpense(e),
                               tooltip: 'Delete Expense',
                             ),

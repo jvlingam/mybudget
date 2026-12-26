@@ -1,3 +1,4 @@
+import 'services/money.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -17,6 +18,7 @@ void main() async {
   await Hive.openBox<Expense>('expensesBox');
   await CategoryService.initialize();
 
+  await Money.initialize(WidgetsBinding.instance.platformDispatcher.locale,Hive.box<Expense>("expensesBox").isNotEmpty);
   runApp(const MyApp());
 }
 
@@ -32,7 +34,7 @@ class _MyAppState extends State<MyApp> {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.system);
-  final ValueNotifier<String> currencyNotifier = ValueNotifier('₹');
+  final ValueNotifier<String> currencyNotifier = ValueNotifier(Money.active);
 
   late final List<Widget> _pages;
 

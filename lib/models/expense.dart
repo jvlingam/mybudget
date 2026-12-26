@@ -34,7 +34,11 @@ class Expense extends HiveObject {
   @HiveField(6)
   String? attachmentPath; // Optional attachment path
 
+  @HiveField(7)
+  String? currencyCode;
+
   Expense({
+    this.currencyCode,
     required this.title,
     required this.amount,
     required this.date,

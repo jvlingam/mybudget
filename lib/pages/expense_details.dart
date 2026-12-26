@@ -80,6 +80,7 @@ void _navigateToEdit(BuildContext context) async {
             const SizedBox(height: 12),
             CurrencyText(
               amount: expense.amount,
+              currencySymbol:expense.currencyCode,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),

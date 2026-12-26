@@ -1,3 +1,4 @@
+import '../services/money.dart';
 // lib/shared_widgets/expense_list_item.dart
 
 import 'package:flutter/material.dart';
@@ -20,13 +21,14 @@ class ExpenseListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       title: Text('${expense.title} (${expense.category})'),
-      subtitle: Text('${expense.amount.toStringAsFixed(2)} • ${DateFormat.yMMMd().format(expense.date)}'),
-      trailing: onDelete != null 
-        ? IconButton(
-            icon: const Icon(Icons.delete, color: Colors.redAccent),
-            onPressed: onDelete,
-          )
-        : null,
+      subtitle: Text(
+          '${Money.format(expense.amount, expense.currencyCode ?? Money.original)} • ${DateFormat.yMMMd().format(expense.date)}'),
+      trailing: onDelete != null
+          ? IconButton(
+              icon: const Icon(Icons.delete, color: Colors.redAccent),
+              onPressed: onDelete,
+            )
+          : null,
       onTap: onTap,
     );
   }

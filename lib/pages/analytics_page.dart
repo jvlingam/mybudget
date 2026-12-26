@@ -1,3 +1,4 @@
+import '../services/money.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -87,22 +88,17 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                   expenseDate.isBefore(endOfWeek));
 
         case 'This Month':
-          return expenseDate.year == now.year &&
-              expenseDate.month == now.month;
+          return expenseDate.year == now.year && expenseDate.month == now.month;
 
         case 'This Year':
           return expenseDate.year == now.year;
 
         case 'Custom Range':
           if (_customDateRange == null) return true;
-          final start = DateTime(
-              _customDateRange!.start.year,
-              _customDateRange!.start.month,
-              _customDateRange!.start.day);
-          final end = DateTime(
-              _customDateRange!.end.year,
-              _customDateRange!.end.month,
-              _customDateRange!.end.day);
+          final start = DateTime(_customDateRange!.start.year,
+              _customDateRange!.start.month, _customDateRange!.start.day);
+          final end = DateTime(_customDateRange!.end.year,
+              _customDateRange!.end.month, _customDateRange!.end.day);
 
           return expenseDate.isAtSameMomentAs(start) ||
               expenseDate.isAtSameMomentAs(end) ||
@@ -154,7 +150,8 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               padding: const EdgeInsets.only(left: 12),
               child: Text(
                 '${DateFormat.yMMMd().format(_customDateRange!.start)} - ${DateFormat.yMMMd().format(_customDateRange!.end)}',
-                style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+                style:
+                    const TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
               ),
             ),
         ],
@@ -172,36 +169,36 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       Colors.purple,
       Colors.teal,
       Colors.brown,
-        Colors.pink,
-        Colors.indigo,
-        Colors.lime,
-        Colors.cyan,
-        Colors.amber,
-        Colors.deepOrange,
-        Colors.deepPurple,
-        Colors.lightBlue,
-        Colors.lightGreen,
-        Colors.blueGrey,
-        Colors.redAccent,
-        Colors.greenAccent,
-        Colors.blueAccent,
-        Colors.orangeAccent,
-        Colors.purpleAccent,
-        Colors.tealAccent,
-        Colors.amberAccent,
-        Colors.cyanAccent,
-        Colors.pinkAccent,
-        Colors.indigoAccent,
-        Colors.grey,
-        Colors.black,
-        Colors.white,
-        Colors.brown.shade300,
-        Colors.green.shade900,
-        Colors.blue.shade900,
-        Colors.orange.shade900,
-        Colors.purple.shade900,
-        Colors.teal.shade900,
-        Colors.lime.shade800,
+      Colors.pink,
+      Colors.indigo,
+      Colors.lime,
+      Colors.cyan,
+      Colors.amber,
+      Colors.deepOrange,
+      Colors.deepPurple,
+      Colors.lightBlue,
+      Colors.lightGreen,
+      Colors.blueGrey,
+      Colors.redAccent,
+      Colors.greenAccent,
+      Colors.blueAccent,
+      Colors.orangeAccent,
+      Colors.purpleAccent,
+      Colors.tealAccent,
+      Colors.amberAccent,
+      Colors.cyanAccent,
+      Colors.pinkAccent,
+      Colors.indigoAccent,
+      Colors.grey,
+      Colors.black,
+      Colors.white,
+      Colors.brown.shade300,
+      Colors.green.shade900,
+      Colors.blue.shade900,
+      Colors.orange.shade900,
+      Colors.purple.shade900,
+      Colors.teal.shade900,
+      Colors.lime.shade800,
     ];
 
     if (total == 0.0) {
@@ -232,7 +229,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   }
 
   Widget _buildLegend(Map<String, double> categoryTotals) {
-    final currency = widget.currencyNotifier.value;
     final colors = [
       Colors.red,
       Colors.blue,
@@ -292,7 +288,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               ),
             ),
             const SizedBox(width: 6),
-            Text('${entry.key} ($currency ${entry.value.toStringAsFixed(2)})'),
+            Text('${entry.key} (${Money.format(entry.value)})'),
           ],
         );
       }).toList(),
@@ -301,8 +297,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
 
   Widget _buildAnalyticsTab(
       Map<String, double> data, String label, double totalAmount) {
-    final currency = widget.currencyNotifier.value;
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -314,7 +308,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           ),
           const SizedBox(height: 4),
           Text(
-            'Total: $currency ${totalAmount.toStringAsFixed(2)}',
+            'Total: ${Money.format(totalAmount)}',
             style: const TextStyle(
               fontSize: 16,
               fontStyle: FontStyle.italic,
@@ -352,10 +346,8 @@ class _AnalyticsPageState extends State<AnalyticsPage>
     final expenseTotals = _getCategoryTotals(expenses);
     final incomeTotals = _getCategoryTotals(incomes);
 
-    final expenseTotalAmount =
-        expenseTotals.values.fold(0.0, (a, b) => a + b);
-    final incomeTotalAmount =
-        incomeTotals.values.fold(0.0, (a, b) => a + b);
+    final expenseTotalAmount = expenseTotals.values.fold(0.0, (a, b) => a + b);
+    final incomeTotalAmount = incomeTotals.values.fold(0.0, (a, b) => a + b);
 
     return Scaffold(
       appBar: AppBar(

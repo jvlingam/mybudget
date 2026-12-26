@@ -1,3 +1,5 @@
+import '../services/money.dart';
+import '../services/currency_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
@@ -33,30 +35,16 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   String? _selectedCategory;
   String _selectedType = ExpenseType.expense.name;
 
-  _getCurrencyIcon(String currency) {
-    switch (currency) {
-      case '\$':
-        return Icons.attach_money;
-      case '€':
-        return Icons.euro;
-      case '£':
-        return Icons.currency_pound;
-      case '¥':
-        return Icons.currency_yen;
-      case '₽':
-        return Icons.currency_ruble;
-      default:
-        return Icons.currency_rupee;
-    }
-  }
-
+  late String currency;
   @override
   void initState() {
     super.initState();
+    currency = Money.active;
     if (widget.existingExpense != null) {
       final e = widget.existingExpense!;
       _titleController.text = e.title;
-      _amountController.text = e.amount.toString();
+      _amountController.text =
+          e.amount.toString().replaceFirst(RegExp(r'\.0$'), '');
       _selectedDate = e.date;
       _selectedCategory = e.category;
       _selectedType = e.type.name;
@@ -78,10 +66,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
 
   Future<void> _submit() async {
     final title = _titleController.text.trim();
-    final amount = double.tryParse(_amountController.text) ?? 0.0;
+    final amount = Money.parse(_amountController.text, currency);
 
-    if (title.isEmpty || amount <= 0) {
-      SnackbarHelper.showError(context, 'Please enter valid title and amount');
+    if (title.isEmpty || amount == null) {
+      SnackbarHelper.showError(context,
+          'Enter a title and positive $currency amount with up to ${Money.digits(currency)} decimal places');
       return;
     }
 
@@ -98,6 +87,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     if (widget.existingExpense != null) {
       final e = widget.existingExpense!;
       e
+        ..currencyCode = currency
         ..title = title
         ..amount = amount
         ..date = fullDateTime
@@ -112,6 +102,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
       Navigator.pop(context, e);
     } else {
       final newExpense = Expense(
+        currencyCode: currency,
         title: title,
         amount: amount,
         date: _selectedDate,
@@ -130,7 +121,6 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existingExpense != null;
-    final currency = widget.currencyNotifier?.value ?? '₹';
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
@@ -153,15 +143,18 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () {
-                            setState(() => _selectedType = ExpenseType.income.name);
+                            setState(
+                                () => _selectedType = ExpenseType.income.name);
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _selectedType == ExpenseType.income.name
-                                ? Colors.green
-                                : Colors.grey[200],
-                            foregroundColor: _selectedType == ExpenseType.income.name
-                                ? Colors.white
-                                : Colors.black,
+                            backgroundColor:
+                                _selectedType == ExpenseType.income.name
+                                    ? Colors.green
+                                    : Colors.grey[200],
+                            foregroundColor:
+                                _selectedType == ExpenseType.income.name
+                                    ? Colors.white
+                                    : Colors.black,
                           ),
                           child: const Text('Income'),
                         ),
@@ -170,15 +163,18 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () {
-                            setState(() => _selectedType = ExpenseType.expense.name);
+                            setState(
+                                () => _selectedType = ExpenseType.expense.name);
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _selectedType == ExpenseType.expense.name
-                                ? Colors.red
-                                : Colors.grey[200],
-                            foregroundColor: _selectedType == ExpenseType.expense.name
-                                ? Colors.white
-                                : Colors.black,
+                            backgroundColor:
+                                _selectedType == ExpenseType.expense.name
+                                    ? Colors.red
+                                    : Colors.grey[200],
+                            foregroundColor:
+                                _selectedType == ExpenseType.expense.name
+                                    ? Colors.white
+                                    : Colors.black,
                           ),
                           child: const Text('Expense'),
                         ),
@@ -212,15 +208,35 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                       const SizedBox(height: 12),
                       DatePickerField(
                         selectedDate: _selectedDate,
-                        onDateSelected: (date) => setState(() => _selectedDate = date),
+                        onDateSelected: (date) =>
+                            setState(() => _selectedDate = date),
                       ),
                       const SizedBox(height: 12),
                       CustomTextField(
                         controller: _amountController,
-                        label: 'Amount',
-                        icon: _getCurrencyIcon(currency),
-                        keyboardType: TextInputType.number,
+                        label: 'Amount ($currency)',
+                        icon: Icons.payments_outlined,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                       ),
+                      if (isEditing)
+                        DropdownButtonFormField<String>(
+                            initialValue: currency,
+                            decoration: const InputDecoration(
+                                labelText: 'Correct currency (no conversion)'),
+                            items: {
+                              Money.active,
+                              ...Money.custom,
+                              ...currencyNames.keys
+                            }
+                                .map((c) =>
+                                    DropdownMenuItem(value: c, child: Text(c)))
+                                .toList(),
+                            onChanged: (value) =>
+                                setState(() => currency = value!)),
+                      if (currency != Money.active)
+                        Text(
+                            'After saving, find this entry under $currency in Settings → Currency.'),
                       const SizedBox(height: 12),
                       CustomTextField(
                         controller: _notesController,
@@ -249,7 +265,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                   Expanded(
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.attach_file),
-                      label: Text(_attachment != null ? 'Change Attachment' : 'Add Attachment'),
+                      label: Text(_attachment != null
+                          ? 'Change Attachment'
+                          : 'Add Attachment'),
                       onPressed: () async {
                         final picker = ImagePicker();
                         final pickedFile =

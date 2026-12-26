@@ -1,3 +1,4 @@
+import '../services/money.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:month_picker_dialog/month_picker_dialog.dart';
@@ -23,12 +24,8 @@ class _CompareMonthsPageState extends State<CompareMonthsPage> {
   @override
   void initState() {
     super.initState();
-    _allExpenses = LocalStorageService.getExpenses();
-    _categories = _allExpenses
-        .map((e) => e.category)
-        .toSet()
-        .toList()
-      ..sort();
+    _allExpenses = LocalStorageService.spending();
+    _categories = _allExpenses.map((e) => e.category).toSet().toList()..sort();
   }
 
   Future<void> _pickMonth() async {
@@ -41,8 +38,8 @@ class _CompareMonthsPageState extends State<CompareMonthsPage> {
 
     if (picked != null) {
       // Check duplicate by year & month
-      final exists = _selectedMonths.any(
-          (m) => m.year == picked.year && m.month == picked.month);
+      final exists = _selectedMonths
+          .any((m) => m.year == picked.year && m.month == picked.month);
 
       if (!exists) {
         setState(() {
@@ -56,8 +53,8 @@ class _CompareMonthsPageState extends State<CompareMonthsPage> {
 
   void _removeMonth(DateTime month) {
     setState(() {
-      _selectedMonths.removeWhere(
-          (m) => m.year == month.year && m.month == month.month);
+      _selectedMonths
+          .removeWhere((m) => m.year == month.year && m.month == month.month);
       _buildComparisonData();
     });
   }
@@ -78,8 +75,8 @@ class _CompareMonthsPageState extends State<CompareMonthsPage> {
     // Sum expenses by category and month
     for (final expense in _allExpenses) {
       final expenseMonth = DateFormat('yyyy-MM').format(expense.date);
-      final isMonthSelected = _selectedMonths.any((m) =>
-          DateFormat('yyyy-MM').format(m) == expenseMonth);
+      final isMonthSelected = _selectedMonths
+          .any((m) => DateFormat('yyyy-MM').format(m) == expenseMonth);
 
       if (isMonthSelected) {
         final category = expense.category;
@@ -156,7 +153,7 @@ class _CompareMonthsPageState extends State<CompareMonthsPage> {
                                     final amount =
                                         _comparisonData[category]?[key] ?? 0;
                                     return DataCell(
-                                      Text('₹${amount.toStringAsFixed(2)}'),
+                                      Text(Money.format(amount)),
                                     );
                                   },
                                 ),

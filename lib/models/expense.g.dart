@@ -17,6 +17,7 @@ class ExpenseAdapter extends TypeAdapter<Expense> {
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return Expense(
+      currencyCode: fields[7] as String?,
       title: fields[0] as String,
       amount: fields[1] as double,
       date: fields[2] as DateTime,
@@ -30,7 +31,7 @@ class ExpenseAdapter extends TypeAdapter<Expense> {
   @override
   void write(BinaryWriter writer, Expense obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.title)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class ExpenseAdapter extends TypeAdapter<Expense> {
       ..writeByte(5)
       ..write(obj.notes)
       ..writeByte(6)
-      ..write(obj.attachmentPath);
+      ..write(obj.attachmentPath)
+      ..writeByte(7)
+      ..write(obj.currencyCode);
   }
 
   @override

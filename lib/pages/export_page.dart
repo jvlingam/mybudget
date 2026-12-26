@@ -1,3 +1,4 @@
+import '../services/money.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,6 @@ import '../models/expense.dart';
 import '../services/local_storage_service.dart';
 import '../shared_widgets/primary_button.dart';
 import '../shared_widgets/empty_state_widget.dart';
-import '../shared_widgets/category_dropdown.dart';
 
 class ExportPage extends StatefulWidget {
   const ExportPage({super.key});
@@ -24,7 +24,7 @@ class _ExportPageState extends State<ExportPage> {
   List<Expense> _allExpenses = [];
   List<Expense> _filteredExpenses = [];
   List<String> _allCategories = ['All'];
-  
+
   String? _selectedCategory;
   DateTime? _selectedMonth;
 
@@ -37,7 +37,7 @@ class _ExportPageState extends State<ExportPage> {
   }
 
   void _loadCategories() {
-  final dynamicCategories = CategoryService.getCategories();
+    final dynamicCategories = CategoryService.getCategories();
     setState(() {
       _allCategories = ['All', ...dynamicCategories];
     });
@@ -51,7 +51,7 @@ class _ExportPageState extends State<ExportPage> {
 
         if (_selectedMonth != null) {
           matchMonth = e.date.year == _selectedMonth!.year &&
-                      e.date.month == _selectedMonth!.month;
+              e.date.month == _selectedMonth!.month;
         }
 
         if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
@@ -74,10 +74,12 @@ class _ExportPageState extends State<ExportPage> {
 
   Future<void> _exportCSV() async {
     final rows = [
-      ['Title', 'Amount', 'Date', 'Category'],
+      ['Title', 'Amount', 'Currency', 'Type', 'Date', 'Category'],
       ..._filteredExpenses.map((e) => [
             e.title,
             e.amount.toString(),
+            Money.active,
+            e.type.name,
             DateFormat.yMd().format(e.date),
             e.category,
           ]),
@@ -96,25 +98,31 @@ class _ExportPageState extends State<ExportPage> {
     final pdf = pw.Document();
 
     pdf.addPage(
-      pw.Page(
-        build: (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Text('Expense Report', style: pw.TextStyle(fontSize: 24)),
-            pw.SizedBox(height: 16),
-            pw.Table.fromTextArray(
-              headers: ['Title', 'Amount', 'Date', 'Category'],
-              data: _filteredExpenses.map((e) {
-                return [
-                  e.title,
-                  e.amount.toString(),
-                  DateFormat.yMd().format(e.date),
-                  e.category
-                ];
-              }).toList(),
-            ),
-          ],
-        ),
+      pw.MultiPage(
+        build: (context) => [
+          pw.Text('Expense Report', style: pw.TextStyle(fontSize: 24)),
+          pw.SizedBox(height: 16),
+          pw.Table.fromTextArray(
+            headers: [
+              'Title',
+              'Amount',
+              'Currency',
+              'Type',
+              'Date',
+              'Category'
+            ],
+            data: _filteredExpenses.map((e) {
+              return [
+                e.title,
+                e.amount.toString(),
+                Money.active,
+                e.type.name,
+                DateFormat.yMd().format(e.date),
+                e.category
+              ];
+            }).toList(),
+          ),
+        ],
       ),
     );
 
@@ -128,7 +136,6 @@ class _ExportPageState extends State<ExportPage> {
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Export Expenses'),
@@ -171,14 +178,15 @@ class _ExportPageState extends State<ExportPage> {
             const SizedBox(height: 12),
 
             // Category Dropdown (shared widget)
-            
+
             DropdownButtonFormField<String>(
               value: _selectedCategory ?? 'All',
               decoration: const InputDecoration(
                 labelText: 'Category',
                 prefixIcon: Icon(Icons.category),
                 border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               ),
               items: _allCategories.map((cat) {
                 return DropdownMenuItem(
@@ -242,7 +250,7 @@ class _ExportPageState extends State<ExportPage> {
                         return ListTile(
                           title: Text('${e.title} (${e.category})'),
                           subtitle: Text(
-                            '₹${e.amount.toStringAsFixed(2)} • ${DateFormat.yMMMd().format(e.date)}',
+                            '${Money.format(e.amount)} • ${DateFormat.yMMMd().format(e.date)}',
                           ),
                         );
                       },

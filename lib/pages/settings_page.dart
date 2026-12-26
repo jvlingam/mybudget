@@ -1,3 +1,5 @@
+import '../services/money.dart';
+import 'currency_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -22,17 +24,6 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _isDarkMode = false;
-  String _selectedCurrency = '₹';
-
-  final List<Map<String, String>> _currencyOptions = [
-    {'symbol': '₹', 'name': 'Indian Rupee'},
-    {'symbol': '\$', 'name': 'US Dollar'},
-    {'symbol': '€', 'name': 'Euro'},
-    {'symbol': '£', 'name': 'British Pound'},
-    {'symbol': '¥', 'name': 'Japanese Yen'},
-    {'symbol': '₽', 'name': 'Russian Ruble'},
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -43,7 +34,6 @@ class _SettingsPageState extends State<SettingsPage> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _isDarkMode = prefs.getBool('isDarkMode') ?? false;
-      _selectedCurrency = prefs.getString('currency') ?? '₹';
     });
   }
 
@@ -54,18 +44,12 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _isDarkMode = isDark);
   }
 
-  Future<void> _saveCurrency(String currency) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('currency', currency);
-    widget.currencyNotifier.value = currency;
-    setState(() => _selectedCurrency = currency);
-  }
-
   Future<void> _clearAllData() async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Clear All Data',
-      content: 'Are you sure you want to delete all expenses? This action is irreversible.',
+      content:
+          'Are you sure you want to delete all expenses? This action is irreversible.',
       confirmText: 'Clear',
       cancelText: 'Cancel',
     );
@@ -76,70 +60,13 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  IconData _getCurrencyIcon(String symbol) {
-    switch (symbol) {
-      case '₹':
-        return Icons.currency_rupee;
-      case '\$':
-        return Icons.attach_money;
-      case '€':
-        return Icons.euro;
-      case '£':
-        return Icons.currency_pound;
-      case '¥':
-        return Icons.currency_yen;
-      case '₽':
-        return Icons.currency_ruble;
-      default:
-        return Icons.money;
-    }
-  }
-
-  void _openCurrencySelector() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Select Currency',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const Divider(height: 1),
-            ListView.builder(
-              shrinkWrap: true,
-              itemCount: _currencyOptions.length,
-              itemBuilder: (_, index) {
-                final currency = _currencyOptions[index];
-                final isSelected = currency['symbol'] == _selectedCurrency;
-
-                return ListTile(
-                  leading: Icon(
-                    _getCurrencyIcon(currency['symbol']!),
-                    color: isSelected ? Theme.of(context).colorScheme.primary : null,
-                  ),
-                  title: Text('${currency['symbol']} - ${currency['name']}'),
-                  trailing: isSelected
-                      ? const Icon(Icons.check, color: Colors.green)
-                      : null,
-                  onTap: () {
-                    _saveCurrency(currency['symbol']!);
-                    Navigator.pop(context);
-                  },
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
+  Future<void> _openCurrencySelector() async {
+    final code = await Navigator.push<String>(context,
+        MaterialPageRoute(builder: (_) => CurrencyPicker(Money.active)));
+    if (code == null || code == Money.active) return;
+    await Money.select(code);
+    widget.currencyNotifier.value = code;
+    if (mounted) setState(() {});
   }
 
   Future<void> _sendEmail({required String subject, String? body}) async {
@@ -203,9 +130,9 @@ class _SettingsPageState extends State<SettingsPage> {
           // Preferences section
           _buildSectionHeader("Preferences"),
           ListTile(
-            leading: Icon(_getCurrencyIcon(_selectedCurrency)),
+            leading: Icon(Icons.payments_outlined),
             title: const Text("Currency"),
-            subtitle: Text('Selected: $_selectedCurrency'),
+            subtitle: Text('Selected: ${Money.active}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _openCurrencySelector,
           ),
@@ -236,7 +163,8 @@ class _SettingsPageState extends State<SettingsPage> {
             title: const Text("Report a Bug"),
             onTap: () => _sendEmail(
               subject: 'Bug Report - MyBudget Tracker App',
-              body: 'Please describe the issue you faced:\n\nSteps to reproduce:\n1. \n2. \n\nExpected result:\n\nActual result:\n',
+              body:
+                  'Please describe the issue you faced:\n\nSteps to reproduce:\n1. \n2. \n\nExpected result:\n\nActual result:\n',
             ),
           ),
           const Divider(height: 1),
