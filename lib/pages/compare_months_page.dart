@@ -14,12 +14,12 @@ class CompareMonthsPage extends StatefulWidget {
 }
 
 class _CompareMonthsPageState extends State<CompareMonthsPage> {
-  List<DateTime> _selectedMonths = [];
+  final List<DateTime> _selectedMonths = [];
   List<Expense> _allExpenses = [];
   List<String> _categories = [];
 
   // Map<Category, Map<YYYY-MM, totalAmount>>
-  Map<String, Map<String, double>> _comparisonData = {};
+  final Map<String, Map<String, double>> _comparisonData = {};
 
   @override
   void initState() {

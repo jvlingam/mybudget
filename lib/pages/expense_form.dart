@@ -1,3 +1,7 @@
+import '../services/vault.dart';
+import '../shared_widgets/receipt_image.dart';
+import 'currency_converter.dart';
+import 'currency_picker.dart';
 import '../services/money.dart';
 import '../services/currency_catalog.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +33,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
-  File? _attachment;
+  String? _attachment;
 
   DateTime _selectedDate = DateTime.now();
   String? _selectedCategory;
@@ -50,7 +54,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
       _selectedType = e.type.name;
       _notesController.text = e.notes;
       if (e.attachmentPath != null && e.attachmentPath!.isNotEmpty) {
-        _attachment = File(e.attachmentPath!);
+        _attachment = e.attachmentPath;
       }
     } else {
       // Load from Hive category box
@@ -62,6 +66,24 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         _selectedCategory = 'Other'; // fallback
       }
     }
+  }
+
+  Future<void> _convert() async {
+    FocusScope.of(context).unfocus();
+    final source = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => CurrencyPicker(currency, forConversion: true)));
+    if (!mounted || source == null) return;
+    final result = await Navigator.push<double>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => CurrencyConverter(
+                source: source,
+                target: currency,
+                initialAmount: _amountController.text)));
+    if (!mounted || result == null) return;
+    _amountController.text = result.toStringAsFixed(Money.digits(currency));
   }
 
   Future<void> _submit() async {
@@ -96,9 +118,10 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             ? ExpenseType.income
             : ExpenseType.expense
         ..notes = _notesController.text.trim()
-        ..attachmentPath = _attachment?.path;
+        ..attachmentPath = _attachment;
 
       await e.save();
+      if (!mounted) return;
       Navigator.pop(context, e);
     } else {
       final newExpense = Expense(
@@ -111,7 +134,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             ? ExpenseType.income
             : ExpenseType.expense,
         notes: _notesController.text.trim(),
-        attachmentPath: _attachment?.path,
+        attachmentPath: _attachment,
       );
 
       Navigator.pop(context, newExpense);
@@ -219,6 +242,13 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                       ),
+                      Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.currency_exchange),
+                            label: Text('Convert to $currency'),
+                            onPressed: _convert,
+                          )),
                       if (isEditing)
                         DropdownButtonFormField<String>(
                             initialValue: currency,
@@ -257,7 +287,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.file(_attachment!, height: 150),
+                    child: ReceiptImage(_attachment!, height: 150),
                   ),
                 ),
               Row(
@@ -272,10 +302,19 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                         final picker = ImagePicker();
                         final pickedFile =
                             await picker.pickImage(source: ImageSource.gallery);
-                        if (pickedFile != null) {
-                          setState(() {
-                            _attachment = File(pickedFile.path);
-                          });
+                        if (pickedFile == null || !mounted) return;
+                        try {
+                          final id = Platform.isAndroid
+                              ? await Receipts.save(
+                                  await pickedFile.readAsBytes())
+                              : pickedFile.path;
+                          await Receipts.removePickerCopy(pickedFile.path);
+                          if (mounted) setState(() => _attachment = id);
+                        } catch (_) {
+                          if (context.mounted) {
+                            SnackbarHelper.showError(
+                                context, 'Could not save receipt.');
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(

@@ -55,6 +55,7 @@ class _CategoryDropdownState extends State<CategoryDropdown> {
 
     if (newCategory != null && newCategory.isNotEmpty) {
       await CategoryService.addCategory(newCategory);
+      if (!mounted) return;
       _loadCategories(); // refresh
       widget.onChanged(newCategory);
     }
@@ -63,7 +64,7 @@ class _CategoryDropdownState extends State<CategoryDropdown> {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
-      value: _categories.contains(widget.selectedCategory)
+      initialValue: _categories.contains(widget.selectedCategory)
           ? widget.selectedCategory
           : null,
       decoration: const InputDecoration(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'dart:io';
+import '../shared_widgets/receipt_image.dart';
 import '../models/expense.dart';
 import 'expense_form.dart';
 import '../shared_widgets/confirmation_dialog.dart';
@@ -20,19 +20,19 @@ class ExpenseDetailsPage extends StatelessWidget {
     this.onEdit,
   });
 
-void _navigateToEdit(BuildContext context) async {
-  final updatedExpense = await Navigator.push<Expense>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ExpenseFormPage(existingExpense: expense),
-    ),
-  );
+  void _navigateToEdit(BuildContext context) async {
+    final updatedExpense = await Navigator.push<Expense>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ExpenseFormPage(existingExpense: expense),
+      ),
+    );
 
-  if (updatedExpense != null) {
-    onUpdate?.call(updatedExpense); // Notify parent about the change
-    Navigator.pop(context); // Close the details page
+    if (context.mounted && updatedExpense != null) {
+      onUpdate?.call(updatedExpense); // Notify parent about the change
+      Navigator.pop(context); // Close the details page
+    }
   }
-}
 
   Future<void> _confirmDelete(BuildContext context) async {
     final confirmed = await showConfirmationDialog(
@@ -42,7 +42,7 @@ void _navigateToEdit(BuildContext context) async {
       confirmText: 'Delete',
     );
 
-    if (confirmed == true) {
+    if (context.mounted && confirmed == true) {
       onDelete?.call();
       Navigator.of(context).pop();
     }
@@ -75,12 +75,15 @@ void _navigateToEdit(BuildContext context) async {
           children: [
             Text(
               expense.title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             CurrencyText(
               amount: expense.amount,
-              currencySymbol:expense.currencyCode,
+              currencySymbol: expense.currencyCode,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -117,19 +120,15 @@ void _navigateToEdit(BuildContext context) async {
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
             ],
-            if (expense.attachmentPath != null && expense.attachmentPath!.isNotEmpty) ...[
+            if (expense.attachmentPath != null &&
+                expense.attachmentPath!.isNotEmpty) ...[
               const SizedBox(height: 12),
               const Text(
                 'Attachment',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 8),
-              Image.file(
-                File(expense.attachmentPath!),
-                width: double.infinity,
-                height: 200,
-                fit: BoxFit.cover,
-              ),
+              ReceiptImage(expense.attachmentPath!, height: 200),
             ],
           ],
         ),

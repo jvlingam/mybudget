@@ -45,6 +45,7 @@ android {
     }
 
     buildTypes {
+        getByName("debug") { if (System.getenv("MYBUDGET_QA") == "1") applicationIdSuffix = ".qa" }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

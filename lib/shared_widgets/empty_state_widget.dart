@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 class EmptyStateWidget extends StatelessWidget {
   final String message;
 
-  const EmptyStateWidget({Key? key, this.message = 'No data found.'}) : super(key: key);
+  const EmptyStateWidget({super.key, this.message = 'No data found.'});
 
   @override
   Widget build(BuildContext context) {

@@ -32,8 +32,9 @@ class Money {
         legacy[old] ??
         (hasHistory ? 'INR' : regionCurrencies[device.countryCode] ?? 'INR');
     // Freeze the legacy unit before allowing changes, without rewriting old rows.
-    if (!_settings.containsKey('original'))
+    if (!_settings.containsKey('original')) {
       await _settings.put('original', original);
+    }
     active = _settings.get('active') ?? original;
     custom
       ..clear()
@@ -53,7 +54,9 @@ class Money {
   static int digits(String code) {
     if ('BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF'
         .split(' ')
-        .contains(code)) return 0;
+        .contains(code)) {
+      return 0;
+    }
     if ('BHD IQD JOD KWD LYD OMR TND'.split(' ').contains(code)) return 3;
     return 2;
   }
@@ -70,20 +73,25 @@ class Money {
             decimalDigits: digits(code)));
     return fmt
         .format(value)
-        .replaceFirstMapped(RegExp(r'([A-Z]{3})(?=\d)'), (m) => m[1]! + ' ');
+        .replaceFirstMapped(RegExp(r'([A-Z]{3})(?=\d)'), (m) => '${m[1]} ');
   }
 
-  static double? parse(String input, String code) {
+  static String normalizeDecimal(String input) {
     final symbols = NumberFormat.decimalPattern(locale).symbols;
     var text = input.trim();
     final zero = symbols.ZERO_DIGIT.codeUnitAt(0);
     for (var i = 0; i < 10; i++) {
       text = text.replaceAll(String.fromCharCode(zero + i), '$i');
     }
-    text = text.replaceAll(symbols.DECIMAL_SEP, '.');
+    return text.replaceAll(symbols.DECIMAL_SEP, '.');
+  }
+
+  static double? parse(String input, String code) {
+    final text = normalizeDecimal(input);
     if (!RegExp(r'^(?:\d+|\d*\.\d+)$').hasMatch(text)) return null;
-    if (text.contains('.') && text.split('.').last.length > digits(code))
+    if (text.contains('.') && text.split('.').last.length > digits(code)) {
       return null;
+    }
     final value = double.tryParse(text);
     return value != null && value.isFinite && value > 0 ? value : null;
   }

@@ -11,11 +11,11 @@ class ExpenseListItem extends StatelessWidget {
   final VoidCallback? onDelete;
 
   const ExpenseListItem({
-    Key? key,
+    super.key,
     required this.expense,
     this.onTap,
     this.onDelete,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

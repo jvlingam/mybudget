@@ -1,9 +1,7 @@
 import '../services/money.dart';
-import 'dart:io';
+import 'package:printing/printing.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:csv/csv.dart';
 import 'package:month_picker_dialog/month_picker_dialog.dart';
@@ -86,12 +84,19 @@ class _ExportPageState extends State<ExportPage> {
     ];
 
     final csv = const ListToCsvConverter().convert(rows);
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/expenses.csv');
-    await file.writeAsString(csv);
-
-    await Share.shareXFiles([XFile(file.path)],
-        text: 'My exported expenses (CSV)');
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('CSV preview')),
+                body: SafeArea(
+                    child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Text(csv,
+                                style: const TextStyle(
+                                    fontFamily: 'monospace'))))))));
   }
 
   Future<void> _exportPDF() async {
@@ -102,7 +107,7 @@ class _ExportPageState extends State<ExportPage> {
         build: (context) => [
           pw.Text('Expense Report', style: pw.TextStyle(fontSize: 24)),
           pw.SizedBox(height: 16),
-          pw.Table.fromTextArray(
+          pw.TableHelper.fromTextArray(
             headers: [
               'Title',
               'Amount',
@@ -126,19 +131,28 @@ class _ExportPageState extends State<ExportPage> {
       ),
     );
 
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/expenses.pdf');
-    await file.writeAsBytes(await pdf.save());
-
-    await Share.shareXFiles([XFile(file.path)],
-        text: 'My exported expenses (PDF)');
+    final bytes = await pdf.save();
+    if (!mounted) return;
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('PDF preview')),
+                body: PdfPreview(
+                    build: (_) => bytes,
+                    allowPrinting: false,
+                    allowSharing: false,
+                    canChangeOrientation: false,
+                    canChangePageFormat: false,
+                    canDebug: false,
+                    useActions: false))));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Export Expenses'),
+        title: const Text('Local reports'),
         centerTitle: true,
         elevation: 1,
         actions: [
@@ -180,7 +194,7 @@ class _ExportPageState extends State<ExportPage> {
             // Category Dropdown (shared widget)
 
             DropdownButtonFormField<String>(
-              value: _selectedCategory ?? 'All',
+              initialValue: _selectedCategory ?? 'All',
               decoration: const InputDecoration(
                 labelText: 'Category',
                 prefixIcon: Icon(Icons.category),
@@ -209,7 +223,7 @@ class _ExportPageState extends State<ExportPage> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 PrimaryButton(
-                  text: 'Export CSV',
+                  text: 'View CSV',
                   icon: Icons.file_copy,
                   onPressed: _filteredExpenses.isEmpty
                       ? null
@@ -218,7 +232,7 @@ class _ExportPageState extends State<ExportPage> {
                         },
                 ),
                 PrimaryButton(
-                  text: 'Export PDF',
+                  text: 'View PDF',
                   icon: Icons.picture_as_pdf,
                   onPressed: _filteredExpenses.isEmpty
                       ? null

@@ -127,4 +127,60 @@ void main() {
     expect(find.textContaining('42.50'), findsWidgets);
     expect(LocalStorageService.getExpenses().single.currencyCode, 'AUD');
   });
+  for (final income in [true, false]) {
+    testWidgets('Convert a foreign amount on entry (income $income)',
+        (tester) async {
+      await tester.runAsync(() async {
+        await Hive.openBox<Expense>('expensesBox', bytes: Uint8List(0));
+        await Money.initialize(const Locale('en', 'IN'), false);
+      });
+      await tester.pumpWidget(const MyApp());
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byIcon(Icons.add));
+      if (income) await tap(find.text('Income'));
+      await tester.enterText(find.byType(TextField).first, 'Travel');
+      final field = find.widgetWithText(TextField, 'Amount (INR)');
+      await tester.enterText(field, '10');
+      Future<void> open() async {
+        await tap(find.text('Convert to INR'));
+        await tester.enterText(find.byType(TextField), 'AED');
+        await tester.pumpAndSettle();
+        await tap(find.widgetWithText(ListTile, 'AED'));
+      }
+
+      await open();
+      await tester.enterText(find.byType(TextField).last, '0');
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Use amount'))
+              .onPressed,
+          isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, '10');
+      await open();
+      if (income) await tap(find.text('Enter AED per 1 INR'));
+      await tester.enterText(
+          find.byType(TextField).last, income ? '0.04' : '25');
+      await tester.pumpAndSettle();
+      expect(find.text('INR 250.00'), findsOneWidget);
+      await tap(find.text('Use amount'));
+      expect(LocalStorageService.getExpenses(), isEmpty);
+      expect(tester.widget<TextField>(field).controller!.text, '250.00');
+      await tap(find.byType(PrimaryButton));
+      final e = LocalStorageService.getExpenses().single;
+      expect(e.amount, 250);
+      expect(e.currencyCode, 'INR');
+      expect(e.type, income ? ExpenseType.income : ExpenseType.expense);
+    });
+  }
 }

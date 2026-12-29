@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'security_page.dart';
+import 'currency_change_page.dart';
 import '../services/money.dart';
 import 'currency_picker.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +35,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isDarkMode = prefs.getBool('isDarkMode') ?? false;
     });
@@ -40,6 +44,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _saveTheme(bool isDark) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isDarkMode', isDark);
+    if (!mounted) return;
     widget.themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
     setState(() => _isDarkMode = isDark);
   }
@@ -56,6 +61,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     if (confirmed == true) {
       await LocalStorageService.clearAllExpenses();
+      if (!mounted) return;
       SnackbarHelper.showSuccess(context, 'All expenses cleared');
     }
   }
@@ -64,8 +70,16 @@ class _SettingsPageState extends State<SettingsPage> {
     final code = await Navigator.push<String>(context,
         MaterialPageRoute(builder: (_) => CurrencyPicker(Money.active)));
     if (code == null || code == Money.active) return;
-    await Money.select(code);
-    widget.currencyNotifier.value = code;
+    if (!mounted) return;
+    final notifier = widget.currencyNotifier;
+    if (LocalStorageService.getExpenses().isEmpty) {
+      await Money.select(code);
+    } else {
+      final changed = await Navigator.push<bool>(
+          context, MaterialPageRoute(builder: (_) => CurrencyChangePage(code)));
+      if (changed != true) return;
+    }
+    notifier.value = code;
     if (mounted) setState(() {});
   }
 
@@ -77,17 +91,13 @@ class _SettingsPageState extends State<SettingsPage> {
       'mailto:jvlingam@gmail.com?subject=$encodedSubject&body=$encodedBody',
     );
 
-    print('Launching email URI: $emailUri');
-
-    if (await launchUrl(emailUri, mode: LaunchMode.externalApplication)) {
-      // success
-    } else {
-      if (context.mounted) {
-        SnackbarHelper.showError(
-          context,
-          'No email app found. Please install Gmail or another email client.',
-        );
-      }
+    final launched =
+        await launchUrl(emailUri, mode: LaunchMode.externalApplication);
+    if (mounted && !launched) {
+      SnackbarHelper.showError(
+        context,
+        'No email app found. Please install Gmail or another email client.',
+      );
     }
   }
 
@@ -138,6 +148,15 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const Divider(height: 1),
 
+          if (Platform.isAndroid)
+            ListTile(
+              leading: const Icon(Icons.shield_outlined),
+              title: const Text('Security & backups'),
+              subtitle: const Text('App lock and encrypted files'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const SecurityPage())),
+            ),
           // Support section
           _buildSectionHeader("Support"),
           ListTile(

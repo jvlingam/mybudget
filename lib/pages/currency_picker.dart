@@ -5,7 +5,8 @@ import '../services/money.dart';
 
 class CurrencyPicker extends StatefulWidget {
   final String current;
-  const CurrencyPicker(this.current, {super.key});
+  final bool forConversion;
+  const CurrencyPicker(this.current, {super.key, this.forConversion = false});
   @override
   State<CurrencyPicker> createState() => _CurrencyPickerState();
 }
@@ -31,10 +32,17 @@ class _CurrencyPickerState extends State<CurrencyPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final matches = codes.where((c) => search[c]!.contains(query)).toList();
+    final matches = codes
+        .where((c) =>
+            (!widget.forConversion || c != widget.current) &&
+            search[c]!.contains(query))
+        .toList();
     final proposed = query.toUpperCase();
     return Scaffold(
-        appBar: AppBar(title: const Text('Select currency')),
+        appBar: AppBar(
+            title: Text(widget.forConversion
+                ? 'From which currency?'
+                : 'Select currency')),
         body: SafeArea(
             child: Column(children: [
           Padding(
@@ -45,15 +53,18 @@ class _CurrencyPickerState extends State<CurrencyPicker> {
                       hintText: 'Country, currency, code or symbol'),
                   onChanged: (value) =>
                       setState(() => query = value.trim().toLowerCase()))),
-          const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                  'Reports and history show one currency at a time. Switching back restores the previous view. No conversion is applied. Enter a new three-letter code to add a custom currency.')),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(widget.forConversion
+                  ? 'Select the currency you paid or received. The result will be in ${widget.current}.'
+                  : 'Reports and history show one currency at a time. Choose a currency, then decide whether to update existing records. Enter a new three-letter code to add a custom currency.')),
           if (RegExp(r'^[A-Z]{3}$').hasMatch(proposed) &&
               !codes.contains(proposed))
             ListTile(
                 leading: const Icon(Icons.add),
-                title: Text('Add $proposed (2 decimal places)'),
+                title: Text(widget.forConversion
+                    ? 'Use $proposed (2 decimal places)'
+                    : 'Add $proposed (2 decimal places)'),
                 onTap: () => Navigator.pop(context, proposed)),
           Expanded(
               child: ListView.builder(

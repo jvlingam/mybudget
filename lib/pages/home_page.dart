@@ -29,7 +29,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Expense> _expenses = [];
-  double _monthlyBalance = 0.0;
+  double _monthlyIncome = 0, _monthlyExpenses = 0;
+  DateTime _month = DateTime.now();
 
   @override
   void initState() {
@@ -64,7 +65,9 @@ class _HomePageState extends State<HomePage> {
 
     setState(() {
       _expenses = expenses;
-      _monthlyBalance = monthlyIncome - monthlyExpense;
+      _month = now;
+      _monthlyIncome = monthlyIncome;
+      _monthlyExpenses = monthlyExpense;
     });
   }
 
@@ -90,18 +93,19 @@ class _HomePageState extends State<HomePage> {
       } else {
         await LocalStorageService.addExpense(result);
       }
-      _loadExpenses();
+      if (mounted) _loadExpenses();
     }
   }
 
   Future<void> _deleteExpense(Expense expense) async {
     await expense.delete();
-    _loadExpenses();
+    if (mounted) _loadExpenses();
   }
 
   void _openExportPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const ExportPage()),
@@ -126,6 +130,7 @@ class _HomePageState extends State<HomePage> {
   void _openAnalyticsPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -138,6 +143,7 @@ class _HomePageState extends State<HomePage> {
   void _openSettingsPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -153,6 +159,7 @@ class _HomePageState extends State<HomePage> {
   void _openAboutPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const AboutPage()),
@@ -163,6 +170,7 @@ class _HomePageState extends State<HomePage> {
   void _openCompareMonthsPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const CompareMonthsPage()),
@@ -173,10 +181,97 @@ class _HomePageState extends State<HomePage> {
   void _openManageCategoriesPage() {
     Navigator.pop(context); // Close drawer
     Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const ManageCategoriesPage()),
       );
+    });
+  }
+
+  Widget _monthlySummary(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final net = _monthlyIncome - _monthlyExpenses;
+    final metrics = [
+      ('Income', _monthlyIncome, Icons.south_west_rounded, Colors.green),
+      ('Expenses', _monthlyExpenses, Icons.north_east_rounded, Colors.red),
+      (
+        'Net',
+        net,
+        Icons.account_balance_wallet_outlined,
+        net < 0 ? Colors.red : Colors.blue
+      ),
+    ];
+    final code = Money.active;
+    final amounts = [
+      for (final metric in metrics)
+        Money.format(metric.$2).replaceFirst(code, '').trim()
+    ];
+    final labelStyle = theme.textTheme.labelLarge!;
+    final amountStyle =
+        theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.bold);
+    final codeStyle = theme.textTheme.labelSmall!;
+    const gap = 8.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth - 2 * gap) / 3;
+      // Check actual localized text at the user's font scale before laying out a row.
+      bool fits(String text, TextStyle style) {
+        final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context))
+          ..layout();
+        final ok = painter.width.ceil() <= width - 16;
+        painter.dispose();
+        return ok;
+      }
+
+      final horizontal = width >= 94 &&
+          fits(code, codeStyle) &&
+          metrics.every((m) => fits(m.$1, labelStyle)) &&
+          amounts.every((value) => fits(value, amountStyle));
+      Widget tile(int i) {
+        final (label, value, icon, palette) = metrics[i];
+        final ink = dark ? palette.shade100 : palette.shade900;
+        return Semantics(
+          label: '$label, ${Money.format(value)}',
+          excludeSemantics: true,
+          child: Container(
+            width: horizontal ? width : constraints.maxWidth,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                    palette.withValues(alpha: dark ? 0.19 : 0.10),
+                    theme.colorScheme.surface),
+                borderRadius: BorderRadius.circular(16)),
+            child: Column(children: [
+              Icon(icon, color: ink, size: 20),
+              const SizedBox(height: 4),
+              Text(label, style: labelStyle.copyWith(color: ink)),
+              const SizedBox(height: 8),
+              Text(code, style: codeStyle.copyWith(color: ink)),
+              Text(amounts[i],
+                  textAlign: TextAlign.center,
+                  style: amountStyle.copyWith(color: ink)),
+            ]),
+          ),
+        );
+      }
+
+      return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(DateFormat.yMMMM().format(_month),
+                style: theme.textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Flex(
+                direction: horizontal ? Axis.horizontal : Axis.vertical,
+                mainAxisSize: MainAxisSize.min,
+                spacing: gap,
+                children: List.generate(metrics.length, tile)),
+          ]));
     });
   }
 
@@ -191,8 +286,8 @@ class _HomePageState extends State<HomePage> {
         elevation: 1,
         actions: [
           IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: 'Export Data',
+            icon: const Icon(Icons.description_outlined),
+            tooltip: 'Local reports',
             onPressed: () {
               Navigator.push(
                 context, // use `context` here, NOT widget.scaffoldKey.currentContext
@@ -246,8 +341,8 @@ class _HomePageState extends State<HomePage> {
               onTap: _openManageCategoriesPage,
             ),
             ListTile(
-              leading: const Icon(Icons.download),
-              title: const Text('Export Data'),
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Local reports'),
               onTap: _openExportPage,
             ),
             ListTile(
@@ -264,83 +359,43 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Monthly net',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      Money.format(_monthlyBalance),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: _monthlyBalance >= 0 ? Colors.green : Colors.red,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        itemCount: _expenses.isEmpty ? 2 : _expenses.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) return _monthlySummary(context);
+          if (_expenses.isEmpty) {
+            return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('No transactions yet.')));
+          }
+          final e = _expenses[index - 1];
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
             ),
-            Expanded(
-              child: _expenses.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No expenses added yet.',
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: _expenses.length,
-                      itemBuilder: (_, i) {
-                        final e = _expenses[i];
-                        return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 6),
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: ListTile(
-                            leading: Icon(
-                              e.type == ExpenseType.income
-                                  ? Icons.arrow_downward
-                                  : Icons.arrow_upward,
-                              color: e.type == ExpenseType.income
-                                  ? Colors.green
-                                  : Colors.red,
-                            ),
-                            title: Text('${e.title} (${e.category})'),
-                            subtitle: Text(
-                              '${Money.format(e.amount)} • ${DateFormat.yMMMd().format(e.date)}',
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _deleteExpense(e),
-                              tooltip: 'Delete Expense',
-                            ),
-                            onTap: () => _openDetailsPage(e),
-                          ),
-                        );
-                      },
-                    ),
+            child: ListTile(
+              leading: Icon(
+                e.type == ExpenseType.income
+                    ? Icons.arrow_downward
+                    : Icons.arrow_upward,
+                color: e.type == ExpenseType.income ? Colors.green : Colors.red,
+              ),
+              title: Text('${e.title} (${e.category})'),
+              subtitle: Text(
+                '${Money.format(e.amount)} • ${DateFormat.yMMMd().format(e.date)}',
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete, color: Colors.red),
+                onPressed: () => _deleteExpense(e),
+                tooltip: 'Delete Expense',
+              ),
+              onTap: () => _openDetailsPage(e),
             ),
-          ],
-        ),
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addOrEditExpense(),
